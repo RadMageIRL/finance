@@ -54,7 +54,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GITHUB_TOKEN: ${{ github.token }}
         run: |
-          set -- $(node econ-tools/pipeline/bin/site-data.mjs deployed --site-repository "$GITHUB_REPOSITORY")
+          # A failed read of the deployed state fails this step; it never becomes "none" (22.11).
+          deployed="$(node econ-tools/pipeline/bin/site-data.mjs deployed --site-repository "$GITHUB_REPOSITORY")"
+          set -- $deployed
           current="${1:-none}"
           release="${2:-none}"
           if [ "$current" = "none" ]; then

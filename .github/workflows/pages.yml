@@ -94,7 +94,8 @@ jobs:
           EXPECTED: ${{ inputs.expected_current }}
         run: |
           node econ-tools/pipeline/bin/site-data.mjs check-inputs --site-repository "$GITHUB_REPOSITORY" --mode "$MODE" --tag "$TAG" --snapshot "$SNAPSHOT" --manifest-sha256 "$MANIFEST_SHA256" --site-commit "$SITE_COMMIT" --expected-current "$EXPECTED"
-          if [ "$MODE" = "data" ]; then echo "expected=$EXPECTED" >> "$GITHUB_OUTPUT"; else echo "expected=$(node econ-tools/pipeline/bin/site-data.mjs deployed --site-repository "$GITHUB_REPOSITORY" | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"; fi
+          # A failed read of the deployed state fails this step; it never becomes an empty value (22.11).
+          if [ "$MODE" = "data" ]; then echo "expected=$EXPECTED" >> "$GITHUB_OUTPUT"; else deployed="$(node econ-tools/pipeline/bin/site-data.mjs deployed --site-repository "$GITHUB_REPOSITORY")"; echo "expected=${deployed%% *}" >> "$GITHUB_OUTPUT"; fi
       - run: npm ci
       # The pipeline is not in this repository: the dashboards' tests read its fixture scenario
       # from the finance-data checkout (tools/econ-tools.mjs; owner brief V item 3).

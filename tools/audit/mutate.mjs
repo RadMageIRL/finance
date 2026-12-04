@@ -248,7 +248,7 @@ const MUTANTS = [
   ['pipeline-watch-manifest-findings-kept', 'pipeline/bin/watch.mjs', '.filter((f) => RUN_KEYS.includes(f.key));', '.filter(() => true);'],
   ['pipeline-watch-reconciles-all-keys', 'pipeline/bin/watch.mjs', '{ only: new Set(WATCH_KEYS) }', '{ only: null }'],
   ['pipeline-watch-fails-on-any-finding', 'pipeline/bin/watch.mjs', 'export const watchFails = (findings) => findings.some(', 'export const watchFails = (findings) => findings.length > 0 || findings.some('],
-  ['pipeline-watch-unread-facts-ignored', 'pipeline/bin/watch.mjs', "if (!r.ok) throw new Error(`GitHub API GET ${path.split('?')[0]", "if (false) throw new Error(`GitHub API GET ${path.split('?')[0]"],
+  ['pipeline-watch-unread-facts-ignored', 'pipeline/lib/retry.mjs', 'if (!r.ok) throw requestError(what, r);', 'if (false) throw requestError(what, r);'],
   ['pipeline-timer-watch-routed-to-collect', 'pipeline/timer/worker.mjs', 'if (minute === \'47:00\') return { workflow: \'watch.yml\', inputs: { slot } };', 'if (minute === \'47:00\') return { workflow: \'collect.yml\', inputs: { mode: \'timer\', slot } };'],
   ['pipeline-timer-4xx-retried', 'pipeline/timer/worker.mjs', 'return status === 0 || status === 429 || status >= 500;', 'return status === 0 || status === 429 || status >= 400;'],
   ['pipeline-timer-slot-milliseconds', 'pipeline/timer/worker.mjs', '.replace(/\\.\\d{3}Z$/, \'Z\');', '.replace(/Z$/, \'Z\');'],
@@ -318,6 +318,21 @@ const MUTANTS = [
   ['pipeline-a3-watch-longest-log', 'pipeline/bin/watch.mjs', 'const top = releases.find((r) => r.rel === newestRel);', 'const top = [...releases].sort((a, b) => a.log.deployments.length - b.log.deployments.length).pop();'],
   ['pipeline-a3-assemble-deployed-released', 'pipeline/bin/publish.mjs', "if ((o.mode === 'manual' || o.mode === 'timer') && sameDataset(o.deployed, accepted)) {", 'if (false) {'],
   ['pipeline-a3-report-refused-deployed-silent', 'pipeline/bin/publish.mjs', "outcome.outcome === 'no-op' || outcome.outcome === 'refused-gate';", "outcome.outcome === 'no-op' || outcome.outcome === 'refused-gate' || outcome.outcome === 'refused-deployed';"],
+  // v0.8 amendment 4 (P116): the pipeline's GitHub reads retry a transient failure as V3 does;
+  // writes that could take effect twice are sent once; the release job repeats its whole try and
+  // ends successfully when an earlier try already published its tag with the four assets.
+  ['pipeline-a4-read-no-retry', 'pipeline/lib/retry.mjs', 'while (isTransient(r) && retries < waits.length) {', 'while (false) {'],
+  ['pipeline-a4-read-retry-unbounded', 'pipeline/lib/retry.mjs', 'while (isTransient(r) && retries < waits.length) {', 'while (isTransient(r) && retries <= waits.length) {'],
+  ['pipeline-a4-read-retry-any-4xx', 'pipeline/lib/retry.mjs', 'status === 408 || status === 429 ||', 'status >= 400 ||'],
+  ['pipeline-a4-read-network-final', 'pipeline/lib/retry.mjs', '!r.ok && (r.network === true || transientStatus(r.status))', '!r.ok && transientStatus(r.status)'],
+  ['pipeline-a4-read-no-timeout', 'pipeline/lib/retry.mjs', '{ ...init, signal: AbortSignal.timeout(timeoutMs) }', '{ ...init }'],
+  ['pipeline-a4-facts-read-once', 'pipeline/bin/publication-facts.mjs', 'fetchImpl, url, init: { headers: headers(accept) }, read, sleep,', 'fetchImpl, url, init: { headers: headers(accept) }, read, sleep, waits: [],'],
+  ['pipeline-a4-site-runs-read-once', 'pipeline/bin/site-data.mjs', 'init: { headers }, sleep, what:', 'init: { headers }, sleep, waits: [], what:'],
+  ['pipeline-a4-issue-create-repeated', 'pipeline/bin/issues.mjs', "const r = method === 'POST' ? await once() : await retrying(once, { sleep });", 'const r = await retrying(once, { sleep });'],
+  ['pipeline-a4-publication-write-repeated', 'pipeline/bin/publish.mjs', "const repeatable = method === 'GET' || method === 'DELETE';", 'const repeatable = true;'],
+  ['pipeline-a4-release-no-repeat', 'pipeline/bin/publish.mjs', 'if (e?.transient !== true || tries >= retryWaits.length) throw e;', 'throw e;'],
+  ['pipeline-a4-release-published-ignored', 'pipeline/bin/publish.mjs', 'if (made) {', 'if (false) {'],
+  ['pipeline-a4-release-published-unchecked', 'pipeline/bin/publish.mjs', 'if (got !== want) throw new Error(`the release ${info.tag} is already published', 'if (false) throw new Error(`the release ${info.tag} is already published'],
 ];
 
 // The dashboard mutants (brief Q): each tools/audit/mutants/*.mjs exports MUTANTS in the same
