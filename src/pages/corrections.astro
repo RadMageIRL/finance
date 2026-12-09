@@ -2,12 +2,19 @@
 import ReferenceLayout from '../layouts/ReferenceLayout.astro';
 import { SITE } from '../lib/site';
 import { dataPagesOn } from '../lib/data/shell-dist';
-import { DATA_PAGES_REVIEWED } from '../lib/data/review';
+import { CORRECTIONS_REVIEWED } from '../lib/data/review';
+import { loadEconDataset } from '../lib/data/econ-load';
+import { datasetReportStates, recordStatusText } from '../lib/data/source-reports';
+import { href } from '../lib/url';
 
 // The economic data sections appear only when the data pages are built (DATA_PAGES=on; rule D5
 // of src/lib/data/shell-dist.ts; owner brief T): the held build is this page as it was.
 const dataOn = dataPagesOn(process.env);
-const updated = dataOn ? DATA_PAGES_REVIEWED : '2026-11-16';
+const updated = dataOn ? CORRECTIONS_REVIEWED : '2026-11-16';
+// P117: the record of the errors reported to Treasury, with their status in the dataset the build
+// reads (src/lib/data/source-reports.ts).
+const reports = dataOn ? datasetReportStates(loadEconDataset()) : [];
+const statusOf = (period: string) => recordStatusText(reports.find((r) => r.report.period === period)?.state ?? null);
 ---
 <ReferenceLayout
   title="Corrections"
@@ -40,6 +47,67 @@ const updated = dataOn ? DATA_PAGES_REVIEWED : '2026-11-16';
       and say that their updates are paused after a rollback, with the reason, and the correction
       is listed below.
     </p>
+  )}
+
+  {dataOn && (
+    <>
+      <h2 id="source-reports">Errors we reported to data sources</h2>
+      <p>
+        When a source's published data contradicts itself, RadMage Finance reports it to the
+        publisher and records here what the publisher did. A correction listed here is the
+        publisher's correction of its own data, not a correction of RadMage Finance's work.
+      </p>
+      <section class="callout" id="treasury-debt-2025-08-04" aria-labelledby="treasury-debt-title">
+        <h3 class="callout__title" id="treasury-debt-title">RadMage Finance identifies a $10 billion discrepancy in U.S. Treasury data</h3>
+        <p class="small muted">Treasury Fiscal Data case 00106818. Reported November 21, 2026; corrected by Treasury as of December 9, 2026.</p>
+        <p>
+          While building the National Debt Tracker, RadMage Finance checked every record of the
+          Treasury's Debt to the Penny dataset. Treasury's notes for the dataset say that total
+          public debt outstanding equals debt held by the public plus intragovernmental holdings.
+          When we checked in November 2026, that held to the cent on 5,473 of the 5,475 record
+          dates that publish both parts. On the other two it did not:
+        </p>
+        <ul>
+          <li>
+            <strong>August 4, 2025.</strong> The parts added up to $36,838,164,797,914.31, but the
+            published total was $36,828,164,797,914.31: exactly $10,000,000,000.00 less. Treasury's
+            Daily Treasury Statement for that day gave a total of $36,838,165 million, in line with
+            the parts.
+          </li>
+          <li>
+            <strong>February 1, 2011.</strong> The parts exceeded the published total by $0.03. The
+            Daily Treasury Statement, rounded to millions, cannot show which of the three amounts
+            is off.
+          </li>
+        </ul>
+        <h4>Timeline</h4>
+        <ol>
+          <li>November 16 to 18, 2026: found by comparing the three amounts on every record date, and checked against the Daily Treasury Statement.</li>
+          <li>November 21, 2026: reported both dates to Treasury's Fiscal Data team, with the published amounts and the comparison.</li>
+          <li>November 23, 2026: Treasury acknowledged the report as case 00106818.</li>
+          <li>
+            December 9, 2026: Treasury replied that the August 4, 2025 total had been updated from
+            $36,828,164,797,914.31 to $36,838,164,797,914.31, and that it is working on the
+            February 1, 2011 amount. The same day, RadMage Finance confirmed the corrected total in
+            Treasury's API: it equals the sum of the two published parts, to the cent, and no other
+            record differed from the data RadMage Finance had published.
+          </li>
+        </ol>
+        <h4>What this means</h4>
+        <p>
+          This was a correction to a figure in Treasury's published dataset. It does not mean that
+          government money was missing: the two published parts, and Treasury's Daily Treasury
+          Statement for the day, already showed the higher amount. Treasury has not said what
+          caused the difference.
+        </p>
+        <h4>Status</h4>
+        <ul>
+          <li><strong>August 4, 2025.</strong> {statusOf('2025-08-04')}</li>
+          <li><strong>February 1, 2011.</strong> {statusOf('2011-02-01')}</li>
+        </ul>
+        <p><a href={href('data/public-debt/#debt-missing')}>See both dates on the National Debt Tracker</a>.</p>
+      </section>
+    </>
   )}
 
   <h2>Corrections log</h2>

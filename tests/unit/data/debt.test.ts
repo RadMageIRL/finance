@@ -43,6 +43,7 @@ import {
 import { observations, seriesInfo, segmentsInOrder, type EconDataset } from '../../../src/lib/data/econ';
 import { loadEconDataset } from '../../../src/lib/data/econ-load';
 import { formatDay } from '../../../src/lib/data/format';
+import { datasetReportStates, reportFor, reportStatusText, type SourceReport } from '../../../src/lib/data/source-reports';
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Loose = Record<string, any>;
 // The pipeline comes from finance-data (ECON_TOOLS) or this tree (tools/econ-tools.mjs; brief V item 3).
@@ -344,6 +345,43 @@ describe('the page model on the fixture dataset', () => {
     expect(page.gapsTable.rows.every((r) => r.series === 'All three')).toBe(true);
     expect(page.inconsistenciesTable.rows.map((r) => r.period)).toEqual(['February 1, 2011', 'August 4, 2025']);
     expect(page.inconsistenciesTable.rows[1]?.total).toBe('$36,828,164,797,914.31');
+  });
+
+  // P117 (src/lib/data/source-reports.ts): Treasury corrected the 2025-08-04 total after RadMage
+  // Finance reported it and is working on 2011-02-01. The page says so from the data it is built
+  // from: the fixture still has the value first published, so the correction is Treasury's only.
+  it('gives each reported date its status from the dataset: corrected at the source, or pending', () => {
+    expect(page.inconsistenciesTable.columns.map((c) => c.key)).toEqual(['period', 'total', 'text', 'status']);
+    const [early, late] = page.inconsistenciesTable.rows;
+    expect(early?.status).toBe(reportStatusText(reportFor('2011-02-01') as SourceReport, 'pending'));
+    expect(late?.status).toMatch(/^Corrected by Treasury in its own data .*This dataset still has the value first collected; /);
+    expect(page.disagreements.map((d) => d.period)).toEqual(expect.arrayContaining(['2011-02-01', '2025-08-04']));
+    const note = page.charts.total.notes?.find((n) => n.startsWith('August 4, 2025: '));
+    expect(note).toBe('August 4, 2025: The published parts exceed the published total by $10,000,000,000.00. Shown as published, not corrected. Treasury has since corrected it in its own data; the correction reaches this chart after our review.');
+    expect(page.charts.total.notes?.find((n) => n.startsWith('February 1, 2011: '))).toMatch(/Shown as published, not corrected\. Reported to Treasury, which says it is working on a correction\.$/);
+  });
+
+  it('shows the 2025-08-04 correction as made once the dataset carries the corrected total, and nothing else changes', () => {
+    const before = '2025-08-04,36828164797914.31,';
+    const after = '2025-08-04,36838164797914.31,';
+    const fixed: EconDataset = { ...ds, readText: (p) => ds.readText(p).replace(before, after) };
+    expect(observations(fixed, 'debt-total').find((o) => o.period === '2025-08-04')?.value).toBe('36838164797914.31');
+    const p2 = buildDebtPage(fixed, link) as DebtPage;
+    const row = p2.inconsistenciesTable.rows.find((r) => r.period === 'August 4, 2025');
+    expect(row?.total).toBe('$36,838,164,797,914.31');
+    expect(row?.status).toBe('Corrected by Treasury after RadMage Finance reported it (Fiscal Data case 00106818, December 9, 2026): the total, first published as $36,828,164,797,914.31, is now $36,838,164,797,914.31, the sum of the published parts. The value first collected stays on record in Changes we observed.');
+    // The registry note is kept as written; the parts and the total now agree, so the date leaves the computed list.
+    expect(row?.text).toBe('The published parts exceed the published total by $10,000,000,000.00.');
+    expect(p2.disagreements.map((d) => d.period)).not.toContain('2025-08-04');
+    expect(p2.disagreements.map((d) => d.period)).toContain('2011-02-01');
+    expect(p2.charts.total.notes).toContain('August 4, 2025: Corrected by Treasury after RadMage Finance reported it; the chart shows the corrected total, $36,838,164,797,914.31.');
+    expect(p2.charts.total.notes?.some((n) => n.includes('exceed the published total by $10,000,000,000.00'))).toBe(false);
+    expect(p2.inconsistenciesTable.rows.find((r) => r.period === 'February 1, 2011')?.status).toBe(page.inconsistenciesTable.rows.find((r) => r.period === 'February 1, 2011')?.status);
+    expect(datasetReportStates(fixed).map((r) => r.state)).toEqual(['pending', 'corrected']);
+    expect(datasetReportStates(ds).map((r) => r.state)).toEqual(['pending', 'corrected-at-source']);
+    // Only the reported date differs between the two page models' tables of recent records and changes.
+    expect(p2.recentTable).toEqual(page.recentTable);
+    expect(p2.totalChanges).toEqual(page.totalChanges);
   });
 
   it('has no page model for a dataset without a published total', () => {

@@ -6,6 +6,7 @@ import { CALCULATORS, DATA_NAV, DATA_PAGES, MODULES, NEWS_CATEGORIES, SITE } fro
 import { dataPagesOn } from '../lib/data/shell-dist';
 import { newsIndexing } from '../lib/news-index';
 import { href } from '../lib/url';
+import { RECORD_PATH } from '../lib/data/source-reports';
 
 // The economic data section, held until DATA_PAGES=on (owner brief R, option (b); rule D5).
 const dataOn = dataPagesOn(process.env);
@@ -31,6 +32,22 @@ const newsLive = newsIndexing().any;
       </div>
     </div>
   </section>
+
+  {dataOn && (
+    <section class="section" aria-labelledby="notice-title">
+      <div class="wrap">
+        <div class="callout">
+          <h2 class="callout__title" id="notice-title">RadMage Finance identifies a $10 billion discrepancy in U.S. Treasury data</h2>
+          <p>
+            December 9, 2026: Treasury has corrected its published total public debt outstanding
+            for August 4, 2025, which RadMage Finance had reported as $10 billion below the sum of
+            its two published parts. It was a correction to the published dataset, not missing
+            government funds. <a href={href(RECORD_PATH)}>Read the record</a>
+          </p>
+        </div>
+      </div>
+    </section>
+  )}
 
   <section class="section news-home" aria-labelledby="news-title">
     <div class="wrap news-panel">

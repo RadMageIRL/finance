@@ -15,8 +15,9 @@ import SeriesStatus from '../components/data/SeriesStatus.astro';
 import SourceNote from '../components/data/SourceNote.astro';
 import { loadEconDataset } from '../lib/data/econ-load';
 import { DEBT_SERIES, buildDebtPage } from '../lib/data/debt';
+import { RECORD_PATH } from '../lib/data/source-reports';
 import { formatDay } from '../lib/data/format';
-import { DATA_PAGES_REVIEWED } from '../lib/data/review';
+import { DEBT_PAGE_REVIEWED } from '../lib/data/review';
 import { href } from '../lib/url';
 import RelatedNews from '../components/news/RelatedNews.astro';
 import '../styles/data-debt.css';
@@ -58,7 +59,7 @@ const toc = page
   title={title}
   description={description}
   current="public-debt"
-  lastReviewed={DATA_PAGES_REVIEWED}
+  lastReviewed={DEBT_PAGE_REVIEWED}
   schema={schema}
   lead="The Treasury's Debt to the Penny, as published: the latest total to the cent, how it changed over a day, a month and a year, its two published parts, and every gap and inconsistency in the record, shown rather than corrected."
 >
@@ -148,7 +149,7 @@ const toc = page
           <p>Business days with no Debt to the Penny record at all. Nothing is stored for them and nothing is filled in; the charts break their lines there.</p>
           <div class="debt-scroll" tabindex="0" role="region" aria-label="Documented gaps in the source (table)"><DataTable spec={page.gapsTable} /></div>
           <h3>Known inconsistencies in the source</h3>
-          <p>Dates the registry lists because the published parts and the published total do not agree. The values stay as published; changes that would use these dates are not shown.</p>
+          <p>Dates the registry lists because the published parts and the published total did not agree when RadMage Finance first collected them. The values stay as published; changes that would use these dates are not shown. RadMage Finance reported both dates to Treasury; the Status column says what Treasury has done since, as far as this dataset shows it. <a href={href(RECORD_PATH)}>Read the full record</a>.</p>
           <div class="debt-scroll" tabindex="0" role="region" aria-label="Known inconsistencies in the source (table)"><DataTable spec={page.inconsistenciesTable} /></div>
           <h3>Every date on which the parts and the total differ</h3>
           <p>

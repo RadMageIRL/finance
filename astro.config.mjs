@@ -4,7 +4,7 @@ import { defineConfig } from 'astro/config';
 import sitemap from '@astrojs/sitemap';
 import { HEAD_SCRIPT } from './src/lib/theme/head-script.mjs';
 import { dataPagesIndexed, dataPagesOn, isDataPage } from './src/lib/data/shell-dist.ts';
-import { DATA_PAGES_REVIEWED } from './src/lib/data/review.ts';
+import { CORRECTIONS_REVIEWED, DATA_PAGES_REVIEWED, DEBT_PAGE_REVIEWED } from './src/lib/data/review.ts';
 import { newsIndexing, newsPageIndexed } from './src/lib/news-index.ts';
 
 // The theme bootstrap is the only inline script. Its hash goes into script-src so the page
@@ -21,7 +21,10 @@ const LAST_REVIEWED = '2026-11-16';
 const DATA_SECTION_PAGES = /\/finance\/(sources|methodology|privacy|corrections)\/$/;
 const NEWS = newsIndexing(process.env);
 const NEWS_PAGE = /\/finance\/(news\/(?:[a-z-]+\/)?)$/;
-const lastmodOf = (url) => (NEWS_PAGE.test(url) && NEWS.lastmod ? NEWS.lastmod : dataPagesOn(process.env) && (isDataPage(url) || DATA_SECTION_PAGES.test(url)) ? DATA_PAGES_REVIEWED : LAST_REVIEWED);
+// Two of them were reviewed again on their own later (P117, src/lib/data/review.ts).
+const REVIEWED_LATER = [[/\/finance\/data\/public-debt\/$/, DEBT_PAGE_REVIEWED], [/\/finance\/corrections\/$/, CORRECTIONS_REVIEWED]];
+const dataSectionLastmod = (url) => REVIEWED_LATER.find(([re]) => re.test(url))?.[1] ?? DATA_PAGES_REVIEWED;
+const lastmodOf = (url) => (NEWS_PAGE.test(url) && NEWS.lastmod ? NEWS.lastmod : dataPagesOn(process.env) && (isDataPage(url) || DATA_SECTION_PAGES.test(url)) ? dataSectionLastmod(url) : LAST_REVIEWED);
 
 const BASE_NOT_IN_SITEMAP = /\/finance\/(design-system|404)\/$/;
 // The economic data pages stay out of the sitemap unless the build is from a verified release

@@ -7,7 +7,7 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
-import { DATA_PAGES_REVIEWED } from '../../src/lib/data/review';
+import { CORRECTIONS_REVIEWED, DATA_PAGES_REVIEWED, DEBT_PAGE_REVIEWED } from '../../src/lib/data/review';
 import { collectErrors, DATA_PAGE_URLS, ECON_BUILD, url } from './helpers';
 
 test.skip(ECON_BUILD !== 'release', 'needs the build from the verified release (ECON_BUILD=release)');
@@ -37,8 +37,11 @@ test.describe('a build from a verified release', () => {
   test('the sitemap lists the four data pages, and dates them and the data sections by their review', async ({ request }) => {
     const xml = await (await request.get(url('sitemap-0.xml'))).text();
     // The sitemap writes each lastmod as midnight UTC of the page's review date.
-    for (const path of DATA_PAGE_URLS) expect(xml).toContain(`<loc>https://radmagelabs.com${url(path)}</loc><lastmod>${DATA_PAGES_REVIEWED}T00:00:00.000Z</lastmod>`);
-    for (const path of ['sources/', 'methodology/', 'privacy/', 'corrections/']) expect(xml).toContain(`<loc>https://radmagelabs.com${url(path)}</loc><lastmod>${DATA_PAGES_REVIEWED}T00:00:00.000Z</lastmod>`);
+    // The National Debt Tracker and Corrections were reviewed again on their own (P117).
+    const reviewed = (path: string) => (path === 'data/public-debt/' ? DEBT_PAGE_REVIEWED : path === 'corrections/' ? CORRECTIONS_REVIEWED : DATA_PAGES_REVIEWED);
+    expect(DATA_PAGE_URLS).toContain('data/public-debt/');
+    for (const path of DATA_PAGE_URLS) expect(xml).toContain(`<loc>https://radmagelabs.com${url(path)}</loc><lastmod>${reviewed(path)}T00:00:00.000Z</lastmod>`);
+    for (const path of ['sources/', 'methodology/', 'privacy/', 'corrections/']) expect(xml).toContain(`<loc>https://radmagelabs.com${url(path)}</loc><lastmod>${reviewed(path)}T00:00:00.000Z</lastmod>`);
     // Pages without data sections keep their own review date.
     expect(xml).toContain(`<loc>https://radmagelabs.com${url('calculators/')}</loc><lastmod>2026-11-16T00:00:00.000Z</lastmod>`);
   });

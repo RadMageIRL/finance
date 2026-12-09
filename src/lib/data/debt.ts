@@ -100,6 +100,7 @@ import type { EconDataset, ManifestSeries, Observation, RevisionRow, SegmentRef 
 import { observations, revisionRows, segmentsInOrder, seriesInfo } from './econ';
 import { DETECTED_LABEL, formatDay, groupDigits, roundHalfUp, shiftLeft } from './format';
 import type { ChartLine, ChartSpec, ComputedFigure, Headline, TableSpec } from './ui';
+import { reportChartNote, reportFor, reportState, reportStatusText } from './source-reports';
 
 /** The three series of this page, in registry order. */
 export const DEBT_SERIES = ['debt-total', 'debt-held-public', 'debt-intragov'] as const;
@@ -728,7 +729,18 @@ export function buildDebtPage(ds: EconDataset, link: (path: string) => string): 
   const disagreements = partsDisagreements(total, held, intragov, anomalies);
   const gapDates = registry.series['debt-total'].knownGaps.map((g) => g.period);
   const anomalyDates = [...anomalies.keys()].sort(ascending);
-  const anomalyNote = (d: string) => `${formatDay(d)}: ${anomalies.get(d) ?? ''} Shown as published, not corrected.`;
+  // P117: a date RadMage Finance reported to Treasury carries what Treasury has done since, as far
+  // as this dataset shows it (src/lib/data/source-reports.ts, R1 and R2).
+  const totalValueOn = (d: string) => total.find((r) => r.period === d)?.value ?? null;
+  const reportOn = (d: string) => {
+    const report = reportFor(d);
+    return report ? { report, state: reportState(report, totalValueOn(d)) } : null;
+  };
+  const anomalyNote = (d: string) => {
+    const r = reportOn(d);
+    if (r?.state === 'corrected') return `${formatDay(d)}: ${reportChartNote(r.report, r.state)}`;
+    return `${formatDay(d)}: ${anomalies.get(d) ?? ''} Shown as published, not corrected.${r ? ` ${reportChartNote(r.report, r.state)}` : ''}`;
+  };
   const gapNote = gapDates.length ? [`The line is broken at each of the ${gapDates.length} documented gaps in the source (business days with no record).`] : [];
   const totalLine = (points: { x: string; y: string | null }[]): ChartLine => ({ key: 'debt-total', label: info['debt-total'].title, shape: 'line', kind: 'observed', points });
   const yearStart = twelveMonthStart(total) ?? first.period;
@@ -834,15 +846,17 @@ export function buildDebtPage(ds: EconDataset, link: (path: string) => string): 
 
   const inconsistenciesTable: TableSpec = {
     id: 'debt-inconsistencies',
-    caption: 'Known inconsistencies in the source, as the registry lists them, with the total published for that date',
+    caption: 'Known inconsistencies in the source, as the registry lists them, with the total published for that date in this dataset and what Treasury has done since RadMage Finance reported them',
     columns: [
       { key: 'period', label: 'Record date' },
       { key: 'total', label: 'Total public debt outstanding as published (U.S. dollars)', numeric: true },
       { key: 'text', label: 'Registry note' },
+      { key: 'status', label: 'Status' },
     ],
     rows: anomalyDates.map((period) => {
       const t = totalByDate.get(period);
-      return { period: formatDay(period), total: t && t.value !== null ? formatUsd(t.value) : 'No record', text: anomalies.get(period) ?? '' };
+      const r = reportOn(period);
+      return { period: formatDay(period), total: t && t.value !== null ? formatUsd(t.value) : 'No record', text: anomalies.get(period) ?? '', status: r ? reportStatusText(r.report, r.state) : 'Not reported.' };
     }),
   };
 
