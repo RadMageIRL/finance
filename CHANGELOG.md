@@ -2,6 +2,19 @@
 
 All notable changes to RadMage Finance are recorded here.
 
+## 0.3.2 (2026-12-09)
+
+A maintenance release: the record of a $10 billion discrepancy in the Treasury's Debt to the Penny data that RadMage Finance found and reported, and that Treasury has corrected. Calculations, lessons, news and the data pipeline are unchanged from 0.3.1.
+
+### Added
+
+- Corrections: a new section, Errors we reported to data sources, with the record of Treasury Fiscal Data case 00106818. On August 4, 2025 the published total public debt outstanding was exactly $10,000,000,000.00 below the sum of its two published parts. RadMage Finance reported it on November 21, 2026, with a three-cent difference on February 1, 2011, and Treasury replied on December 9, 2026 that it had updated the 2025 total from $36,828,164,797,914.31 to $36,838,164,797,914.31. It was a correction to the published dataset, not missing government funds; Treasury has not given a cause. The February 1, 2011 difference is marked pending: Treasury says it is working on it.
+- The homepage announces the correction and links to the record.
+
+### Changed
+
+- National Debt Tracker: the table of known inconsistencies has a Status column, and the chart notes for the two dates say what Treasury has done since. Both are worked out from the dataset the page is built from. Until that dataset carries the corrected total, the page says that Treasury has corrected its own data and that the correction reaches the page after the weekly check of the full history and a review; once it does, the page shows the correction, and the change is listed under Changes we observed with the value first collected.
+
 ## 0.3.1 (2026-11-22)
 
 ### Added
