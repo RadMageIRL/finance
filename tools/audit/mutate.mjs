@@ -333,6 +333,17 @@ const MUTANTS = [
   ['pipeline-a4-release-no-repeat', 'pipeline/bin/publish.mjs', 'if (e?.transient !== true || tries >= retryWaits.length) throw e;', 'throw e;'],
   ['pipeline-a4-release-published-ignored', 'pipeline/bin/publish.mjs', 'if (made) {', 'if (false) {'],
   ['pipeline-a4-release-published-unchecked', 'pipeline/bin/publish.mjs', 'if (got !== want) throw new Error(`the release ${info.tag} is already published', 'if (false) throw new Error(`the release ${info.tag} is already published'],
+  // v0.8 amendment 5 (P118): V2c accepts a registry copy only when a window snapshot records it or
+  // an archived manifest of a window snapshot names it; a refused assembly still raises its alert.
+  // (The path with another SHA-256, the redeploy cutoff and a missing copy are cases of
+  // tests/datacheck/publication_selftest.py, which builds those stores.)
+  ['checker-a5-any-registry-copy', 'tests/datacheck/check_publication.py', 'if h not in recorded and (f, h) not in named_copies:', 'if False:'],
+  ['checker-a5-manifests-ignored', 'tests/datacheck/check_publication.py', 'if h not in recorded and (f, h) not in named_copies:', 'if h not in recorded:'],
+  ['checker-a5-window-ignored', 'tests/datacheck/check_publication.py', 'if err or (m.get("snapshot") or {}).get("id") not in window:', 'if err:'],
+  ['checker-a5-registry-versions-ignored', 'tests/datacheck/check_publication.py', 'ck.rx_list([rules.get("registry")]) + ck.rx_list(rules.get("registry_versions"))', 'ck.rx_list([rules.get("registry")])'],
+  ['pipeline-a5-retention-rule-files-dropped', 'pipeline/lib/retention.mjs', 'm.rules.notice, ...m.rules.registry_versions]) keep.add(r.path);', 'm.rules.notice]) keep.add(r.path);'],
+  ['pipeline-a5-report-refused-v2-silent', 'pipeline/bin/publish.mjs', "outcome.outcome === 'no-op' || outcome.outcome === 'refused-gate';", "outcome.outcome === 'no-op' || outcome.outcome === 'refused-gate' || outcome.outcome === 'refused-v2';"],
+  ['pipeline-a5-report-refused-d5-silent', 'pipeline/bin/publish.mjs', "outcome.outcome === 'no-op' || outcome.outcome === 'refused-gate';", "outcome.outcome === 'no-op' || outcome.outcome === 'refused-gate' || outcome.outcome === 'refused-d5';"],
 ];
 
 // The dashboard mutants (brief Q): each tools/audit/mutants/*.mjs exports MUTANTS in the same
@@ -348,6 +359,9 @@ if (existsSync(EXTRA)) {
 // - loan.ts `balance + interest <= payment` changed to `<`: when balance + interest equals
 //   the payment exactly, the regular branch posts principal = balance, extra = min(due, 0)
 //   = 0 and a zero balance, which is the same row the final-payment branch posts.
+// - check_publication.py ignoring the hashes that window snapshots record (amendment 5): the live
+//   manifest is archived and names every such registry (22.9, checked by T122), so on any store
+//   the pipeline writes the second way already accounts for the copy.
 
 // The pipeline belongs to finance-data (owner brief V item 3): a tree that carries pipeline/ (the
 // development branch) runs its mutants here; a site-only tree reads the pipeline through
@@ -355,8 +369,9 @@ if (existsSync(EXTRA)) {
 // and says so.
 const HAS_PIPELINE = existsSync('pipeline');
 if (!HAS_PIPELINE) {
-  const skipped = MUTANTS.filter(([, file]) => file.startsWith('pipeline/')).length;
-  for (let i = MUTANTS.length - 1; i >= 0; i -= 1) if (MUTANTS[i][1].startsWith('pipeline/')) MUTANTS.splice(i, 1);
+  const itsMutant = (file) => file.startsWith('pipeline/') || file.startsWith('tests/datacheck/');
+  const skipped = MUTANTS.filter(([, file]) => itsMutant(file)).length;
+  for (let i = MUTANTS.length - 1; i >= 0; i -= 1) if (itsMutant(MUTANTS[i][1])) MUTANTS.splice(i, 1);
   console.log(`mutation pass: pipeline/ is not in this tree; its ${skipped} mutants run where the pipeline is`);
 }
 
@@ -389,7 +404,10 @@ for (const path of COPY) cpSync(path, join(WORK, path), { recursive: true });
 // still runs everything.
 function scopeFor(liveFile) {
   if (liveFile === null) return ['tests/unit'];
-  return liveFile.startsWith('pipeline/') ? ['tests/unit/pipeline'] : ['tests/unit', '--exclude', 'tests/unit/pipeline/**'];
+  // The independent checker is judged by the one pipeline test that runs its publication mode on
+  // real stores (v0.8 amendment 5). That test takes a minute, so no other mutant pays for it.
+  if (liveFile.startsWith('tests/datacheck/')) return ['tests/unit/pipeline/registry-expiry.test.ts'];
+  return liveFile.startsWith('pipeline/') ? ['tests/unit/pipeline', '--exclude', 'tests/unit/pipeline/registry-expiry.test.ts'] : ['tests/unit', '--exclude', 'tests/unit/pipeline/**'];
 }
 
 function runTests(liveFile = null) {
@@ -398,7 +416,7 @@ function runTests(liveFile = null) {
   const run = spawnSync(process.execPath, [VITEST, 'run', ...scopeFor(liveFile), '--pool=threads', '--reporter=json', `--outputFile=${report}`], {
     cwd: WORK,
     encoding: 'utf8',
-    timeout: RUN_TIMEOUT_MS,
+    timeout: liveFile === null ? 2 * RUN_TIMEOUT_MS : RUN_TIMEOUT_MS,
     killSignal: 'SIGKILL',
     env: { ...process.env, FORCE_COLOR: '0' },
   });
